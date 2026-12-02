@@ -20,7 +20,7 @@ from ai_engine import (
     OLLAMA_BASE_URL,
     list_ollama_models,
     run_prompt_on_sources,
-    transcribe_youtube_with_gemini,
+    transcribe_audio_with_gemini_chunks,
 )
 from frames import FRAMES_DIR, attach_frames_to_markdown
 from media_extractor import (
@@ -169,15 +169,15 @@ def add_youtube_source(nb_id: str, payload: YouTubeSourceIn):
         method = "YT Transcript"
 
         if not transcript:
-            if is_cloud:
-                transcript = transcribe_youtube_with_gemini(clean_url)
-                method = "Gemini YouTube"
-            else:
-                with tempfile.TemporaryDirectory() as tmp:
-                    tmp_dir = Path(tmp)
-                    audio_path, fetched_title = download_youtube_audio(clean_url, tmp_dir)
-                    if fetched_title:
-                        title = fetched_title
+            with tempfile.TemporaryDirectory() as tmp:
+                tmp_dir = Path(tmp)
+                audio_path, fetched_title = download_youtube_audio(clean_url, tmp_dir)
+                if fetched_title:
+                    title = fetched_title
+                if is_cloud:
+                    transcript = transcribe_audio_with_gemini_chunks(audio_path)
+                    method = "Gemini Audio"
+                else:
                     transcript, device = transcribe_audio_offline(
                         audio_path, model_size=payload.whisper_size, language=payload.whisper_lang
                     )

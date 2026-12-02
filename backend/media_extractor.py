@@ -99,7 +99,51 @@ def fetch_youtube_transcript(video_id: str) -> Optional[str]:
         if text:
             ts = format_timestamp(float(item.get("start", 0.0)))
             lines.append(f"[{ts}] {text}")
-    return "\n".join(lines) if lines else None
+    if lines:
+        return "\n".join(lines)
+
+    # Fallback: try fetching subtitles via yt-dlp with android/tv client
+    return _fetch_subtitles_ytdlp(f"https://www.youtube.com/watch?v={video_id}")
+
+
+def _fetch_subtitles_ytdlp(url: str) -> Optional[str]:
+    """Fetch YouTube auto/manual subtitles via yt-dlp without downloading video."""
+    try:
+        import json
+        import tempfile
+        import yt_dlp
+
+        with tempfile.TemporaryDirectory() as tmp:
+            opts = {
+                "skip_download": True,
+                "writesubtitles": True,
+                "writeautomaticsub": True,
+                "subtitleslangs": ["th", "en"],
+                "subtitlesformat": "json3",
+                "outtmpl": str(Path(tmp) / "%(id)s.%(ext)s"),
+                "extractor_args": {"youtube": {"player_client": ["android", "tv"]}},
+                "quiet": True,
+                "no_warnings": True,
+            }
+            with yt_dlp.YoutubeDL(opts) as ydl:
+                ydl.download([url])
+
+            sub_files = list(Path(tmp).glob("*.json3"))
+            if not sub_files:
+                return None
+            data = json.loads(sub_files[0].read_text(encoding="utf-8"))
+            lines = []
+            for ev in data.get("events", []):
+                segs = ev.get("segs")
+                if not segs:
+                    continue
+                text = "".join(s.get("utf8", "") for s in segs).replace("\n", " ").strip()
+                if text:
+                    ts = format_timestamp(float(ev.get("tStartMs", 0)) / 1000.0)
+                    lines.append(f"[{ts}] {text}")
+            return "\n".join(lines) if lines else None
+    except Exception:
+        return None
 
 
 def get_youtube_title(url: str) -> str:

@@ -152,32 +152,61 @@ def run_prompt_on_sources(
     return _call_ollama(ollama_url, ollama_model, messages)
 
 
-def transcribe_youtube_with_gemini(
-    youtube_url: str,
+def transcribe_audio_with_gemini_chunks(
+    audio_path,
     api_key: str = "",
     model: str = DEFAULT_GEMINI_MODEL,
+    chunk_seconds: int = 900,
 ) -> str:
-    """Ask Gemini to transcribe/extract key timestamped content directly from a YouTube URL."""
+    """Split audio into 15-min chunks and transcribe via official Gemini File API."""
+    import subprocess
+    import tempfile
+    import time
+    from pathlib import Path
+
     resolved_key = api_key.strip() or os.getenv("GEMINI_API_KEY", "").strip()
     if not resolved_key:
-        raise ValueError("ต้องใส่ GEMINI_API_KEY บน Render เพื่อถอดความวิดีโอ YouTube บน Cloud")
+        raise ValueError("ต้องใส่ GEMINI_API_KEY เพื่อถอดเสียง")
 
     client = genai.Client(api_key=resolved_key)
-    prompt = (
-        "Transcribe and extract all spoken content, key concepts, and code/commands shown in this video "
-        "in its original language (keep Thai in Thai). "
-        "Format every section with timestamps like [MM:SS] or [HH:MM:SS] at the start of each line."
-    )
-    resp = client.models.generate_content(
-        model=model,
-        contents=[
-            types.Content(
-                role="user",
-                parts=[
-                    types.Part.from_uri(file_uri=youtube_url, mime_type="video/*"),
-                    types.Part.from_text(text=prompt),
-                ],
+    src = Path(audio_path)
+
+    with tempfile.TemporaryDirectory() as tmp:
+        chunks_dir = Path(tmp) / "chunks"
+        chunks_dir.mkdir(parents=True, exist_ok=True)
+        pattern = chunks_dir / "chunk_%03d.mp3"
+        cmd = [
+            "ffmpeg", "-y", "-i", str(src),
+            "-vn", "-acodec", "libmp3lame", "-ar", "16000", "-ac", "1", "-b:a", "48k",
+            "-f", "segment", "-segment_time", str(chunk_seconds), str(pattern),
+        ]
+        res = subprocess.run(cmd, capture_output=True, text=True, check=False)
+        chunks = sorted(chunks_dir.glob("chunk_*.mp3")) if res.returncode == 0 else []
+        if not chunks:
+            chunks = [src]
+
+        parts: list[str] = []
+        for idx, chunk in enumerate(chunks):
+            uploaded = client.files.upload(
+                file=str(chunk),
+                config=types.UploadFileConfig(mime_type="audio/mpeg"),
             )
-        ],
-    )
-    return (resp.text or "").strip()
+            try:
+                while getattr(uploaded.state, "name", "") == "PROCESSING":
+                    time.sleep(2)
+                    uploaded = client.files.get(name=uploaded.name)
+                prompt = (
+                    "Transcribe this audio accurately in its original spoken language "
+                    "(keep Thai in Thai, English in English) with [MM:SS] timestamps."
+                )
+                resp = client.models.generate_content(model=model, contents=[uploaded, prompt])
+                text = (resp.text or "").strip()
+                if text:
+                    offset_min = (idx * chunk_seconds) // 60
+                    parts.append(f"--- ช่วงที่ {idx + 1} (เริ่ม ~{offset_min:02d}:00) ---\n{text}")
+            finally:
+                try:
+                    client.files.delete(name=uploaded.name)
+                except Exception:
+                    pass
+        return "\n\n".join(parts)
