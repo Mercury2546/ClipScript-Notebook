@@ -1,0 +1,222 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    background-color: #f8fafc;
+    color: #0f172a;
+    font-family: var(--font-inter), var(--font-ibm-thai), sans-serif;
+  }
+}
+
+.markdown-body {
+  color: #1e293b;
+  font-size: 0.9375rem;
+  line-height: 1.78;
+}
+
+.markdown-body h1 {
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: #0f172a;
+  margin-top: 1.5rem;
+  margin-bottom: 0.75rem;
+  letter-spacing: -0.01em;
+}
+
+.markdown-body h2 {
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: #0f172a;
+  margin-top: 1.6rem;
+  margin-bottom: 0.65rem;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.markdown-body h3 {
+  font-size: 1rem;
+  font-weight: 600;
+  color: #0f172a;
+  margin-top: 1.25rem;
+  margin-bottom: 0.45rem;
+}
+
+.markdown-body p {
+  margin-bottom: 0.85rem;
+}
+
+.markdown-body ul {
+  list-style-type: disc;
+  padding-left: 1.4rem;
+  margin-bottom: 1rem;
+}
+
+.markdown-body ol {
+  list-style-type: decimal;
+  padding-left: 1.4rem;
+  margin-bottom: 1rem;
+}
+
+.markdown-body li {
+  margin-bottom: 0.4rem;
+}
+
+.markdown-body li > strong:first-child {
+  color: #0f172a;
+}
+
+.markdown-body strong {
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.markdown-body hr {
+  border: 0;
+  border-top: 1px solid #e2e8f0;
+  margin: 1.4rem 0;
+}
+
+.markdown-body blockquote {
+  border-left: 3px solid #dc2626;
+  background-color: #fef2f2;
+  padding: 0.65rem 1rem;
+  border-radius: 0 0.5rem 0.5rem 0;
+  color: #334155;
+  margin: 1rem 0;
+}
+
+.markdown-body code {
+  background-color: #f1f5f9;
+  color: #be123c;
+  padding: 0.15rem 0.4rem;
+  border-radius: 0.35rem;
+  font-size: 0.84em;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.markdown-body pre {
+  background-color: #0f172a;
+  color: #f8fafc;
+  padding: 1rem;
+  border-radius: 0.75rem;
+  overflow-x: auto;
+  margin: 1rem 0;
+}
+
+.markdown-body pre code {
+  background-color: transparent;
+  color: inherit;
+  padding: 0;
+  font-size: 0.85rem;
+}
+
+.markdown-body table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1rem 0;
+  font-size: 0.875rem;
+}
+
+.markdown-body th,
+.markdown-body td {
+  border: 1px solid #e2e8f0;
+  padding: 0.55rem 0.75rem;
+  text-align: left;
+}
+
+.markdown-body th {
+  background-color: #f8fafc;
+  font-weight: 600;
+}
+
+.markdown-body img {
+  display: block;
+  width: 100%;
+  max-width: 680px;
+  border-radius: 0.75rem;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+  margin: 0.25rem 0 0.35rem 0;
+}
+
+.markdown-body figure {
+  margin: 0.9rem 0 1.4rem 0;
+}
+
+.markdown-body figcaption {
+  font-size: 0.75rem;
+  color: #64748b;
+  margin-top: 0.25rem;
+}
+
+.markdown-large {
+  font-size: 1.0625rem;
+  line-height: 1.85;
+}
+
+/* Dark Mode overrides */
+.theme-dark {
+  background-color: #0b1120 !important;
+  color: #e2e8f0 !important;
+}
+
+.theme-dark .surface-card {
+  background-color: #111827 !important;
+  border-color: #1f2937 !important;
+  color: #e2e8f0 !important;
+}
+
+.theme-dark .surface-subtle {
+  background-color: #1e293b !important;
+  border-color: #334155 !important;
+  color: #e2e8f0 !important;
+}
+
+.theme-dark .text-slate-900 { color: #f8fafc !important; }
+.theme-dark .text-slate-800 { color: #e2e8f0 !important; }
+.theme-dark .text-slate-700 { color: #cbd5e1 !important; }
+.theme-dark .text-slate-600 { color: #94a3b8 !important; }
+.theme-dark .text-slate-500 { color: #94a3b8 !important; }
+
+.theme-dark .bg-white { background-color: #111827 !important; }
+.theme-dark .bg-slate-50 { background-color: #1e293b !important; }
+.theme-dark .bg-slate-100 { background-color: #1e293b !important; }
+.theme-dark .border-slate-200,
+.theme-dark .border-slate-100 { border-color: #1f2937 !important; }
+
+.theme-dark input,
+.theme-dark textarea,
+.theme-dark select {
+  background-color: #0f172a !important;
+  color: #f8fafc !important;
+  border-color: #334155 !important;
+}
+
+.theme-dark .markdown-body {
+  color: #cbd5e1;
+}
+
+.theme-dark .markdown-body h1,
+.theme-dark .markdown-body h2,
+.theme-dark .markdown-body h3,
+.theme-dark .markdown-body strong,
+.theme-dark .markdown-body li > strong:first-child {
+  color: #f8fafc;
+}
+
+.theme-dark .markdown-body h2,
+.theme-dark .markdown-body hr,
+.theme-dark .markdown-body th,
+.theme-dark .markdown-body td {
+  border-color: #1f2937;
+}
+
+.theme-dark .markdown-body code {
+  background-color: #1e293b;
+  color: #fda4af;
+}
+
+.theme-dark .markdown-body blockquote {
+  background-color: rgba(220, 38, 38, 0.12);
+  color: #e2e8f0;
+}

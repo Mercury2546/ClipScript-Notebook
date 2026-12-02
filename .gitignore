@@ -1,0 +1,7 @@
+backend/.env
+backend/clipscript.db
+backend/audio_outputs/
+backend/frame_outputs/
+backend/__pycache__/
+frontend/node_modules/
+frontend/.next/
