@@ -20,6 +20,7 @@ from ai_engine import (
     OLLAMA_BASE_URL,
     list_ollama_models,
     run_prompt_on_sources,
+    transcribe_youtube_with_gemini,
 )
 from frames import FRAMES_DIR, attach_frames_to_markdown
 from media_extractor import (
@@ -160,22 +161,36 @@ def add_youtube_source(nb_id: str, payload: YouTubeSourceIn):
         raise HTTPException(status_code=400, detail="ลิงก์ YouTube ไม่ถูกต้อง")
 
     clean_url = f"https://www.youtube.com/watch?v={video_id}"
-    transcript = fetch_youtube_transcript(video_id)
-    title = get_youtube_title(clean_url)
-    method = "YT Transcript"
+    is_cloud = bool(os.getenv("RENDER") or os.getenv("RAILWAY_ENVIRONMENT"))
 
-    if not transcript:
-        with tempfile.TemporaryDirectory() as tmp:
-            tmp_dir = Path(tmp)
-            audio_path, fetched_title = download_youtube_audio(clean_url, tmp_dir)
-            if fetched_title:
-                title = fetched_title
-            transcript, device = transcribe_audio_offline(
-                audio_path, model_size=payload.whisper_size, language=payload.whisper_lang
-            )
-            method = f"Whisper ({payload.whisper_size}/{device})"
+    try:
+        transcript = fetch_youtube_transcript(video_id)
+        title = get_youtube_title(clean_url)
+        method = "YT Transcript"
 
-    return db.add_source(nb_id, title=title, kind="YouTube", url=clean_url, method=method, content=transcript)
+        if not transcript:
+            if is_cloud:
+                transcript = transcribe_youtube_with_gemini(clean_url)
+                method = "Gemini YouTube"
+            else:
+                with tempfile.TemporaryDirectory() as tmp:
+                    tmp_dir = Path(tmp)
+                    audio_path, fetched_title = download_youtube_audio(clean_url, tmp_dir)
+                    if fetched_title:
+                        title = fetched_title
+                    transcript, device = transcribe_audio_offline(
+                        audio_path, model_size=payload.whisper_size, language=payload.whisper_lang
+                    )
+                    method = f"Whisper ({payload.whisper_size}/{device})"
+
+        if not transcript or not transcript.strip():
+            raise RuntimeError("ไม่สามารถดึงข้อความหรือถอดเสียงจากคลิปนี้ได้")
+
+        return db.add_source(nb_id, title=title, kind="YouTube", url=clean_url, method=method, content=transcript)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
 
 
 @app.post("/api/notebooks/{nb_id}/sources/file")
@@ -188,30 +203,41 @@ async def add_file_source(
     name = file.filename or "uploaded_file"
     ext = Path(name).suffix.lower()
     raw = await file.read()
+    is_cloud = bool(os.getenv("RENDER") or os.getenv("RAILWAY_ENVIRONMENT"))
 
-    if ext in {".txt", ".md"}:
-        content = raw.decode("utf-8", errors="replace")
-        return db.add_source(nb_id, title=name, kind="Text", url="", method="Direct", content=content)
+    try:
+        if ext in {".txt", ".md"}:
+            content = raw.decode("utf-8", errors="replace")
+            return db.add_source(nb_id, title=name, kind="Text", url="", method="Direct", content=content)
 
-    if ext == ".pdf":
-        content = extract_pdf_text(raw)
-        if not content.strip():
-            raise HTTPException(status_code=400, detail="ไม่พบข้อความในไฟล์ PDF นี้")
-        return db.add_source(nb_id, title=name, kind="PDF", url="", method="PDF Text", content=content)
+        if ext == ".pdf":
+            content = extract_pdf_text(raw)
+            if not content.strip():
+                raise HTTPException(status_code=400, detail="ไม่พบข้อความในไฟล์ PDF นี้")
+            return db.add_source(nb_id, title=name, kind="PDF", url="", method="PDF Text", content=content)
 
-    if ext in VIDEO_EXTS or ext in AUDIO_EXTS:
-        with tempfile.TemporaryDirectory() as tmp:
-            tmp_dir = Path(tmp)
-            raw_path = tmp_dir / name
-            raw_path.write_bytes(raw)
-            audio_path = extract_audio_from_video(raw_path, tmp_dir) if ext in VIDEO_EXTS else raw_path
-            content, device = transcribe_audio_offline(
-                audio_path, model_size=whisper_size, language=whisper_lang
+        if ext in VIDEO_EXTS or ext in AUDIO_EXTS:
+            if is_cloud:
+                raise HTTPException(
+                    status_code=400,
+                    detail="บนแพ็กเกจฟรี Render (512MB RAM) ไม่พอรัน Whisper สำหรับไฟล์วิดีโอ แนะนำให้รันบนเครื่องหรือใส่เป็นลิงก์ YouTube แทนครับ",
+                )
+            with tempfile.TemporaryDirectory() as tmp:
+                tmp_dir = Path(tmp)
+                raw_path = tmp_dir / name
+                raw_path.write_bytes(raw)
+                audio_path = extract_audio_from_video(raw_path, tmp_dir) if ext in VIDEO_EXTS else raw_path
+                content, device = transcribe_audio_offline(
+                    audio_path, model_size=whisper_size, language=whisper_lang
+                )
+            kind = "Video" if ext in VIDEO_EXTS else "Audio"
+            return db.add_source(
+                nb_id, title=name, kind=kind, url="", method=f"Whisper ({whisper_size}/{device})", content=content
             )
-        kind = "Video" if ext in VIDEO_EXTS else "Audio"
-        return db.add_source(
-            nb_id, title=name, kind=kind, url="", method=f"Whisper ({whisper_size}/{device})", content=content
-        )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
 
     raise HTTPException(status_code=400, detail=f"ยังไม่รองรับไฟล์นามสกุล {ext}")
 

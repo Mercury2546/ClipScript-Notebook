@@ -150,3 +150,34 @@ def run_prompt_on_sources(
         messages.append({"role": role, "content": msg["content"]})
     messages.append({"role": "user", "content": prompt})
     return _call_ollama(ollama_url, ollama_model, messages)
+
+
+def transcribe_youtube_with_gemini(
+    youtube_url: str,
+    api_key: str = "",
+    model: str = DEFAULT_GEMINI_MODEL,
+) -> str:
+    """Ask Gemini to transcribe/extract key timestamped content directly from a YouTube URL."""
+    resolved_key = api_key.strip() or os.getenv("GEMINI_API_KEY", "").strip()
+    if not resolved_key:
+        raise ValueError("ต้องใส่ GEMINI_API_KEY บน Render เพื่อถอดความวิดีโอ YouTube บน Cloud")
+
+    client = genai.Client(api_key=resolved_key)
+    prompt = (
+        "Transcribe and extract all spoken content, key concepts, and code/commands shown in this video "
+        "in its original language (keep Thai in Thai). "
+        "Format every section with timestamps like [MM:SS] or [HH:MM:SS] at the start of each line."
+    )
+    resp = client.models.generate_content(
+        model=model,
+        contents=[
+            types.Content(
+                role="user",
+                parts=[
+                    types.Part.from_uri(file_uri=youtube_url, mime_type="video/*"),
+                    types.Part.from_text(text=prompt),
+                ],
+            )
+        ],
+    )
+    return (resp.text or "").strip()
